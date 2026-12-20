@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Орден Линейных Уравнений — Мягкая математика</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Segoe UI', 'Trebuchet MS', system-ui, sans-serif;
+    background: #e9ecef;
+    color: #1f2937;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+  #bgCanvas {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 0; pointer-events: none;
+  }
+  #watermark {
+    position: fixed; top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    transform: rotate(-15deg);
+    color: #000; opacity: 0.035;
+    font-size: 64px; font-weight: 900; line-height: 1.3;
+    white-space: nowrap; pointer-events: none;
+    z-index: 0; user-select: none; overflow: hidden;
+  }
+  #app {
+    position: relative; z-index: 1;
+    max-width: 820px; margin: 0 auto;
+    padding: 20px 16px 140px;
+  }
+  header {
+    display: flex; align-items: center;
+    justify-content: space-between; gap: 12px; margin-bottom: 16px;
+  }
+  .logo {
+    font-weight: 800; font-size: 20px; color: #4f46e5;
+    display: flex; align-items: center; gap: 8px;
+  }
+  .card {
+    background: rgba(255,255,255,0.92);
+    backdrop-filter: blur(6px);
+    border-radius: 24px; padding: 24px;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.08);
+    border: 1px solid rgba(255,255,255,0.8);
+  }
+  h1 { font-size: 28px; margin: 0 0 8px; }
+  h2 { font-size: 22px; margin: 0 0 8px; }
+  .subtitle { color: #6b7280; margin-bottom: 20px; }
+  .btn {
+    border: none; border-radius: 14px;
+    padding: 12px 20px; font-size: 16px;
+    font-weight: 700; cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, background 0.15s;
+    font-family: inherit;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: #4f46e5; color: #fff; box-shadow: 0 6px 0 #3730a3; }
+  .btn-primary:hover { background: #4338ca; }
+  .btn-secondary { background: #e0e7ff; color: #3730a3; }
+  .btn-success { background: #10b981; color: #fff; box-shadow: 0 6px 0 #047857; }
+  .btn-warning { background: #f59e0b; color: #fff; box-shadow: 0 6px 0 #b45309; }
+  .btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+  .level-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+    gap: 16px;
+  }
+  .level-card {
+    background: #fff; border-radius: 20px; padding: 18px;
+    box-shadow: 0 6px 18px rgba(0,0,0,0.06);
+    border: 2px solid transparent; cursor: pointer;
+    transition: transform 0.15s, border-color 0.15s; position: relative;
+  }
+  .level-card:hover { transform: translateY(-3px); border-color: #a5b4fc; }
+  .level-card.locked { opacity: 0.55; cursor: not-allowed; filter: grayscale(0.5); }
+  .level-card .level-num {
+    font-size: 13px; font-weight: 700; color: #6366f1;
+    text-transform: uppercase; letter-spacing: 0.05em;
+  }
+  .level-card .level-name { font-size: 18px; font-weight: 800; margin: 4px 0; }
+  .level-card .level-desc { font-size: 13px; color: #6b7280; margin-bottom: 8px; }
+  .level-card .stars { font-size: 18px; letter-spacing: 2px; }
+  .equation-card {
+    background: #f8fafc; border-radius: 20px;
+    padding: 28px 20px; text-align: center;
+    font-size: 28px; font-weight: 800; letter-spacing: 0.02em;
+    margin: 16px 0; border: 2px dashed #c7d2fe;
+    min-height: 110px; display: flex;
+    align-items: center; justify-content: center;
+    transition: transform 0.2s; word-break: break-word;
+  }
+  .equation-card.pop { animation: pop 0.3s ease; }
+  @keyframes pop {
+    0% { transform: scale(0.95); }
+    50% { transform: scale(1.03); }
+    100% { transform: scale(1); }
+  }
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+  .input-row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .input-row input {
+    flex: 1; min-width: 160px; padding: 12px 16px;
+    font-size: 20px; border-radius: 14px;
+    border: 2px solid #c7d2fe; outline: none; font-family: inherit;
+  }
+  .input-row input:focus { border-color: #4f46e5; box-shadow: 0 0 0 3px rgba(79,70,229,0.15); }
+  .feedback {
+    margin-top: 16px; padding: 12px 16px;
+    border-radius: 14px; font-weight: 600; min-height: 48px;
+  }
+  .feedback.success { background: #d1fae5; color: #065f46; }
+  .feedback.error { background: #fee2e2; color: #991b1b; }
+  .feedback.info { background: #e0e7ff; color: #3730a3; }
+  .hint-box {
+    margin-top: 12px; padding: 12px 16px;
+    background: #fef3c7; border-radius: 14px;
+    color: #92400e; font-size: 14px;
+  }
+  .progress-bar {
+    height: 10px; background: #e5e7eb; border-radius: 999px;
+    overflow: hidden; margin: 12px 0;
+  }
+  .progress-bar > div {
+    height: 100%; background: linear-gradient(90deg, #4f46e5, #8b5cf6);
+    border-radius: 999px; transition: width 0.3s;
+  }
+  .promo-panel {
+    position: fixed; right: 16px; bottom: 16px; width: 260px;
+    background: rgba(255,255,255,0.88);
+    backdrop-filter: blur(8px); border-radius: 18px;
+    padding: 12px 14px; box-shadow: 0 8px 24px rgba(0,0,0,0.12);
+    font-size: 12px; line-height: 1.4; z-index: 10;
+    border: 1px solid rgba(255,255,255,0.9);
+    transition: transform 0.2s, opacity 0.2s;
+  }
+  .promo-panel.collapsed { width: auto; padding: 8px 12px; cursor: pointer; }
+  .promo-panel.collapsed .promo-content { display: none; }
+  .promo-panel .promo-header {
+    display: flex; align-items: center; justify-content: space-between;
+    font-weight: 800; color: #4f46e5; margin-bottom: 6px;
+  }
+  .promo-panel .promo-close {
+    background: none; border: none; font-size: 16px;
+    cursor: pointer; color: #6b7280; padding: 0 4px;
+  }
+  .promo-panel a { color: #4f46e5; font-weight: 700; text-decoration: none; }
+  .promo-panel a:hover { text-decoration: underline; }
+  .promo-panel .ad-label {
+    font-size: 10px; color: #9ca3af;
+    text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 4px;
+  }
+  .hidden { display: none !important; }
+  .top-bar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 12px; flex-wrap: wrap;
+  }
+  .badge {
+    background: #e0e7ff; color: #3730a3; border-radius: 999px;
+    padding: 4px 10px; font-size: 12px; font-weight: 700;
+  }
+  .timer-badge { background: #dbeafe; color: #1e40af; }
+  .timer-low {
+    background: #fee2e2; color: #991b1b;
+    animation: pulse 0.6s infinite;
+  }
+  @keyframes pulse {
+    0%,100% { opacity: 1; }
+    50% { opacity: 0.55; }
+  }
+  .small-btn { padding: 6px 12px; font-size: 13px; border-radius: 10px; }
+  @media (max-width: 700px) {
+    .promo-panel { width: 220px; right: 8px; bottom: 8px; font-size: 11px; }
+    .equation-card { font-size: 22px; padding: 20px 12px; }
+    #app { padding-bottom: 180px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="bgCanvas"></canvas>
+<div id="watermark"></div>
+
+<div id="promoPanel" class="promo-panel">
+  <div class="promo-header">
+    <span>📢 Мягкая математика</span>
+    <button class="promo-close" id="promoToggle" aria-label="Свернуть рекламу">×</button>
+  </div>
+  <div class="promo-content">
+    <div class="ad-label">Реклама</div>
+    <p>Готовишься к <b>ОГЭ/ЕГЭ</b> или хочешь подтянуть математику? В «Мягкой математике» занятия проходят без стресса и страха. <b>Умным быть круто!</b></p>
+    <p>📚 Подписывайся на группу: <a href="https://vk.com/smartskillsmaria" target="_blank" rel="noopener">vk.com/smartskillsmaria</a></p>
+    <p>💬 Вопросы? Напиши Марии Абрамовой: <a href="https://vk.com/im/convo/-229273902?entrypoint=community_page&tab=all" target="_blank" rel="noopener">написать в ВК</a></p>
+  </div>
+</div>
+
+<div id="app">
+  <header>
+    <div class="logo">🧮 Мягкая математика</div>
+    <button class="btn btn-secondary small-btn" id="btnSound" aria-label="Звук">🔊</button>
+  </header>
+
+  <main id="screen-start" class="card">
+    <h1>🧮 Орден Линейных Уравнений</h1>
+    <p class="subtitle">Квест для будущих мастеров математики 9–12 лет</p>
+    <p>Пройди 6 земель: от простых уравнений в одно действие до задач повышенной сложности.</p>
+    <p>🎯 <b>Цель:</b> научиться решать линейные уравнения уверенно и без страха. Ошибка — данные для роста!</p>
+    <p>⏱ <b>На каждое уравнение есть таймер:</b> от 1 минуты на простейшие до 4 минут на самые сложные.</p>
+    <button class="btn btn-primary" id="btnStart">🚀 Начать квест</button>
+    <p style="margin-top:16px;font-size:13px;color:#6b7280;">Прогресс сохраняется в браузере.</p>
+  </main>
+
+  <main id="screen-map" class="hidden">
+    <div class="card">
+      <div class="top-bar">
+        <h2>🗺️ Карта земель</h2>
+        <button class="btn btn-secondary small-btn" id="btnReset">Сбросить прогресс</button>
+      </div>
+      <p class="subtitle">Выбирай землю и тренируй навык. Открывай новые уровни!</p>
+      <div id="levelGrid" class="level-grid"></div>
+    </div>
+  </main>
+
+  <main id="screen-game" class="hidden">
+    <div class="card">
+      <div class="top-bar">
+        <button class="btn btn-secondary small-btn" id="btnBackToMap">← К карте</button>
+        <div class="badge" id="levelBadge">Земля 1</div>
+        <div class="badge" id="progressBadge">1 / 6</div>
+        <div class="badge timer-badge" id="timerDisplay">⏱ 1:00</div>
+      </div>
+      <h2 id="gameLevelTitle">Название</h2>
+      <div class="progress-bar"><div id="gameProgressFill" style="width:0%"></div></div>
+      <div class="equation-card" id="equationCard">x + 2 = 5</div>
+      <div class="input-row">
+        <input type="text" id="answerInput" placeholder="Введи x, например: 3" autocomplete="off" inputmode="decimal">
+        <button class="btn btn-primary" id="btnCheck">Проверить</button>
+        <button class="btn btn-warning" id="btnHint">Подсказка (0/3)</button>
+      </div>
+      <div id="feedback" class="feedback hidden"></div>
+      <div id="hintBox" class="hint-box hidden"></div>
+      <div id="nextRow" class="hidden" style="margin-top:16px;">
+        <button class="btn btn-success" id="btnNext">Далее →</button>
+      </div>
+      <div id="levelComplete" class="hidden" style="margin-top:16px; text-align:center;">
+        <h2>🎉 Земля пройдена!</h2>
+        <div id="completeStars" style="font-size:36px;letter-spacing:8px;">⭐⭐⭐</div>
+        <p id="completeMessage"></p>
+        <button class="btn btn-primary" id="btnCompleteToMap">На карту</button>
+      </div>
+    </div>
+  </main>
+</div>
+
+<script>
+/* ========== УТИЛИТЫ ========== */
+function randInt(min, max) {
+  return Math.floor(Math.random() * (max - min + 1)) + min;
+}
+
+/* Аккуратная сборка выражений */
+function paren(coeff, innerCoeff, innerConst, varName = 'x') {
+  let ic;
+  if (innerCoeff === 1) ic = '';
+  else if (innerCoeff === -1) ic = '-';
+  else ic = `${innerCoeff}`;
+  let inner;
+  if (innerConst === 0) inner = `${ic}${varName}`;
+  else inner = `${ic}${varName} ${innerConst > 0 ? '+' : '-'} ${Math.abs(innerConst)}`;
+  return `${coeff}(${inner})`;
+}
+
+function linear(a, b, varName = 'x') {
+  let s = '';
+  if (a === 0) {
+    s = `${b}`;
+  } else {
+    if (a === 1) s = varName;
+    else if (a === -1) s = `-${varName}`;
+    else s = `${a}${varName}`;
+    if (b !== 0) s += b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`;
+  }
+  return s;
+}
+
+function addConst(expr, c) {
+  if (c === 0) return expr;
+  return expr + (c > 0 ? ` + ${c}` : ` - ${Math.abs(c)}`);
+}
+
+/* ========== ГЕНЕРАТОРЫ УРАВНЕНИЙ ========== */
+function genLevel1() {
+  const types = ['add', 'sub', 'sub2', 'mul', 'div', 'div2', 'add_rev'];
+  const type = types[randInt(0, types.length - 1)];
+  let text, answer;
+  const x0 = randInt(1, 15);
+  switch (type) {
+    case 'add': {
+      const a = randInt(1, 20);
+      text = `x + ${a} = ${x0 + a}`;
+      answer = x0;
+      break;
+    }
+    case 'sub': {
+      const a = randInt(1, 20);
+      const x = randInt(a + 1, a + 20);
+      text = `x - ${a} = ${x - a}`;
+      answer = x;
+      break;
+    }
+    case 'sub2': {
+      const a = randInt(5, 20);
+      const x = randInt(1, a - 1);
+      text = `${a} - x = ${a - x}`;
+      answer = x;
+      break;
+    }
+    case 'mul': {
+      const a = randInt(2, 9);
+      const x = randInt(1, 12);
+      text = `${a}x = ${a * x}`;
+      answer = x;
+      break;
+    }
+    case 'div': {
+      const a = randInt(2, 9);
+      const b = randInt(1, 10);
+      text = `x / ${a} = ${b}`;
+      answer = a * b;
+      break;
+    }
+    case 'div2': {
+      const b = randInt(1, 10);
+      const x = randInt(1, 10);
+      text = `${b * x} / x = ${b}`;
+      answer = x;
+      break;
+    }
+    case 'add_rev': {
+      const a = randInt(1, 20);
+      const x = randInt(1, 20);
+      text = `${a} + x = ${a + x}`;
+      answer = x;
+      break;
+    }
+  }
+  return { text, answer };
+}
+
+function genLevel2() {
+  const x0 = randInt(-5, 15);
+  const type = randInt(1, 7);
+  let text, answer = x0;
+  switch (type) {
+    case 1: {
+      const a = randInt(2, 9);
+      const b = randInt(-10, 20);
+      text = `${linear(a, b)} = ${a * x0 + b}`;
+      break;
+    }
+    case 2: {
+      const a = randInt(2, 9);
+      const b = randInt(1, 20);
+      text = `${a}x - ${b} = ${a * x0 - b}`;
+      break;
+    }
+    case 3: {
+      const a = randInt(2, 9);
+      const b = randInt(-10, 20);
+      text = `${b >= 0 ? b : `-${Math.abs(b)}`} + ${a}x = ${a * x0 + b}`;
+      break;
+    }
+    case 4: {
+      const a = randInt(2, 9);
+      const b = randInt(5, 30);
+      text = `${b} - ${a}x = ${b - a * x0}`;
+      break;
+    }
+    case 5: {
+      const a = randInt(2, 5);
+      const k = randInt(1, 10);
+      const x = a * k;
+      const b = randInt(-5, 10);
+      text = `x / ${a}${b === 0 ? '' : (b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`)} = ${k + b}`;
+      answer = x;
+      break;
+    }
+    case 6: {
+      const a = randInt(2, 5);
+      const b = randInt(-10, 10);
+      const c = randInt(1, 10);
+      text = `(x${b === 0 ? '' : (b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`)}) / ${a} = ${c}`;
+      answer = a * c - b;
+      break;
+    }
+    case 7: {
+      const a = randInt(2, 5);
+      const b = randInt(1, 10);
+      const c = randInt(1, 10);
+      text = `(x - ${b}) / ${a} = ${c}`;
+      answer = a * c + b;
+      break;
+    }
+  }
+  return { text, answer };
+}
+
+function genLevel3() {
+  const x0 = randInt(-5, 10);
+  const type = randInt(1, 8);
+  let text, answer = x0;
+  switch (type) {
+    case 1: {
+      const a = randInt(2, 5);
+      const b = randInt(-10, 10);
+      text = `${paren(a, 1, b)} = ${a * (x0 + b)}`;
+      break;
+    }
+    case 2: {
+      const a = randInt(2, 5);
+      const b = randInt(1, 10);
+      text = `${paren(a, 1, -b)} = ${a * (x0 - b)}`;
+      break;
+    }
+    case 3: {
+      const a = randInt(2, 5);
+      const b = randInt(-10, 10);
+      const c = randInt(-10, 20);
+      text = `${addConst(paren(a, 1, b), c)} = ${a * (x0 + b) + c}`;
+      break;
+    }
+    case 4: {
+      const a = randInt(2, 5);
+      const b = randInt(1, 10);
+      const c = randInt(1, 20);
+      text = `${paren(a, 1, -b)} - ${c} = ${a * (x0 - b) - c}`;
+      break;
+    }
+    case 5: {
+      const a = randInt(2, 5);
+      const b = randInt(-5, 5);
+      const c = randInt(20, 50);
+      text = `${c} - ${paren(a, 1, b)} = ${c - a * (x0 + b)}`;
+      break;
+    }
+    case 6: {
+      const a = randInt(2, 4);
+      const b = randInt(2, 5);
+      const c = randInt(-10, 10);
+      text = `${paren(a, b, c)} = ${a * (b * x0 + c)}`;
+      break;
+    }
+    case 7: {
+      const a = randInt(2, 4);
+      const b = randInt(2, 5);
+      const c = randInt(1, 10);
+      text = `${paren(a, b, -c)} = ${a * (b * x0 - c)}`;
+      break;
+    }
+    case 8: {
+      const a = randInt(2, 5);
+      const b = randInt(1, 10);
+      const c = randInt(20, 50);
+      text = `${c} - ${paren(a, 1, -b)} = ${c - a * (x0 - b)}`;
+      break;
+    }
+  }
+  return { text, answer };
+}
+
+function genLevel4() {
+  const x0 = randInt(-5, 10);
+  const type = randInt(1, 5);
+  let text, answer = x0;
+  switch (type) {
+    case 1: {
+      let a = randInt(2, 9);
+      let c = randInt(2, 9);
+      while (a === c) c = randInt(2, 9);
+      const b = randInt(-10, 20);
+      const d = (a - c) * x0 + b;
+      text = `${linear(a, b)} = ${linear(c, d)}`;
+      break;
+    }
+    case 2: {
+      const a = randInt(2, 9);
+      const c = randInt(2, 9);
+      const d = randInt(-5, 10);
+      const b = c * (x0 + d) - a * x0;
+      text = `${linear(a, b)} = ${paren(c, 1, d)}`;
+      break;
+    }
+    case 3: {
+      for (let tries = 0; tries < 300; tries++) {
+        const a = randInt(2, 5);
+        const c = randInt(2, 5);
+        if (a === c) continue;
+        const b = randInt(-5, 10);
+        const d = randInt(-5, 10);
+        const num = c * d - a * b;
+        const den = a - c;
+        if (num % den !== 0) continue;
+        const x = num / den;
+        if (x < -10 || x > 10) continue;
+        text = `${paren(a, 1, b)} = ${paren(c, 1, d)}`;
+        answer = x;
+        return { text, answer };
+      }
+      return genLevel4();
+    }
+    case 4: {
+      const a = randInt(2, 5);
+      const d = randInt(2, 5);
+      const b = randInt(-5, 10);
+      const e = randInt(-5, 10);
+      const c = randInt(-10, 10);
+      const f = a * (x0 + b) + c - d * (x0 + e);
+      text = `${addConst(paren(a, 1, b), c)} = ${addConst(paren(d, 1, e), f)}`;
+      break;
+    }
+    case 5: {
+      const a = randInt(2, 9);
+      const c = randInt(2, 5);
+      const d = randInt(-5, 10);
+      const e = randInt(-10, 10);
+      const b = c * (x0 + d) + e - a * x0;
+      text = `${linear(a, b)} = ${addConst(paren(c, 1, d), e)}`;
+      break;
+    }
+  }
+  return { text, answer };
+}
+
+function genLevel5() {
+  const x0 = randInt(-5, 10);
+  const type = randInt(1, 7);
+  let text, answer = x0;
+  switch (type) {
+    case 1: {
+      const a = randInt(2, 5);
+      const k = randInt(-5, 10);
+      const b = randInt(-5, 10);
+      text = `x / ${a}${b === 0 ? '' : (b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`)} = ${k + b}`;
+      answer = a * k;
+      break;
+    }
+    case 2: {
+      const b = randInt(2, 5);
+      const a = randInt(-10, 10);
+      const c = randInt(-5, 10);
+      text = `(x${a === 0 ? '' : (a > 0 ? ` + ${a}` : ` - ${Math.abs(a)}`)}) / ${b} = ${c}`;
+      answer = b * c - a;
+      break;
+    }
+    case 3: {
+      const coeffs = [0.5, 0.25, 1.5, 2.5];
+      const coeff = coeffs[randInt(0, coeffs.length - 1)];
+      let x0c;
+      if (coeff === 0.25) x0c = 4 * randInt(-2, 2);
+      else x0c = 2 * randInt(-3, 5);
+      const a = randInt(-10, 10);
+      const b = coeff * x0c + a;
+      text = `${coeff}x${a === 0 ? '' : (a > 0 ? ` + ${a}` : ` - ${Math.abs(a)}`)} = ${b}`;
+      answer = x0c;
+      break;
+    }
+    case 4: {
+      for (let tries = 0; tries < 300; tries++) {
+        const a = randInt(2, 5);
+        const b = randInt(-10, 10);
+        const c = randInt(2, 5);
+        const d = randInt(-5, 10);
+        const num = c * d - b;
+        if (num % a !== 0) continue;
+        const x = num / a;
+        if (x < -10 || x > 10) continue;
+        text = `(${a}x${b === 0 ? '' : (b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`)}) / ${c} = ${d}`;
+        answer = x;
+        return { text, answer };
+      }
+      return genLevel5();
+    }
+    case 5: {
+      const k = randInt(-5, 10);
+      const x = 6 * k;
+      text = `x / 2 + x / 3 = ${x / 2 + x / 3}`;
+      answer = x;
+      break;
+    }
+    case 6: {
+      for (let tries = 0; tries < 300; tries++) {
+        const a = randInt(2, 5);
+        const b = randInt(-5, 5);
+        const c = randInt(2, 5);
+        const d = randInt(1, 10);
+        const num = c * d - b;
+        if (num % a !== 0) continue;
+        const x = num / a;
+        if (x < -10 || x > 10) continue;
+        text = `(${a}x${b === 0 ? '' : (b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`)}) / ${c} = ${d}`;
+        answer = x;
+        return { text, answer };
+      }
+      return genLevel5();
+    }
+    case 7: {
+      const coeffs = [0.5, 0.25, 0.75, 1.5, 2.5];
+      const coeff = coeffs[randInt(0, coeffs.length - 1)];
+      let x0c;
+      if (coeff === 0.25 || coeff === 0.75) x0c = 4 * randInt(-2, 2);
+      else x0c = 2 * randInt(-3, 5);
+      const a = randInt(-10, 10);
+      const b = coeff * x0c + a;
+      text = `${coeff}x${a === 0 ? '' : (a > 0 ? ` + ${a}` : ` - ${Math.abs(a)}`)} = ${b}`;
+      answer = x0c;
+      break;
+    }
+  }
+  return { text, answer };
+}
+
+function genLevel6A() {
+  for (let tries = 0; tries < 500; tries++) {
+    const a = randInt(2, 4);
+    const b = randInt(2, 5);
+    const c = randInt(-5, 5);
+    const d = randInt(2, 4);
+    const e = randInt(2, 5);
+    const f = randInt(-5, 5);
+    const h = randInt(1, 3);
+    const k = randInt(-5, 5);
+    const x0 = randInt(-5, 10);
+    const g = (a * b - d * e + h) * x0 + (a * c - d * f) + h * k;
+    if (g < -50 || g > 50) continue;
+    if (a * b - d * e + h === 0) continue;
+    const left1 = paren(a, b, c);
+    const left2 = paren(d, e, f);
+    const right2 = paren(h, 1, k);
+    const rightPart = g === 0 ? `- ${right2}` : `${g} - ${right2}`;
+    const text = `${left1} - ${left2} = ${rightPart}`;
+    return { text, answer: x0 };
+  }
+  return { text: '2(x + 1) - 1(x + 1) = 1 - 1(x + 0)', answer: 0 };
+}
+
+function genLevel6B() {
+  for (let tries = 0; tries < 500; tries++) {
+    const a = randInt(2, 5);
+    const b = randInt(-5, 5);
+    const c = randInt(2, 5);
+    const d = randInt(2, 5);
+    const e = randInt(-5, 5);
+    const f = randInt(2, 5);
+    const x0 = randInt(-5, 10);
+    const val = (a * x0 + b) / c - (d * x0 + e) / f;
+    if (!Number.isInteger(val)) continue;
+    if (Math.abs(a / c - d / f) < 1e-12) continue;
+    const part1 = `(${a}x${b === 0 ? '' : (b > 0 ? ` + ${b}` : ` - ${Math.abs(b)}`)}) / ${c}`;
+    const part2 = `(${d}x${e === 0 ? '' : (e > 0 ? ` + ${e}` : ` - ${Math.abs(e)}`)}) / ${f}`;
+    const text = `${part1} - ${part2} = ${val}`;
+    return { text, answer: x0 };
+  }
+  return { text: '(2x + 2) / 2 - (x - 1) / 2 = 2', answer: 1 };
+}
+
+function genLevel6C() {
+  const coeffs = [0.5, 0.25, 0.75, 1.5, 2.5];
+  for (let tries = 0; tries < 500; tries++) {
+    const a = coeffs[randInt(0, coeffs.length - 1)];
+    const d = coeffs[randInt(0, coeffs.length - 1)];
+    const b = randInt(2, 5);
+    const e = randInt(2, 5);
+    const c = randInt(-5, 5);
+    const f = randInt(-5, 5);
+    const x0 = randInt(-5, 10);
+    const g = a * (b * x0 + c) + d * (e * x0 + f);
+    const gRound = Math.round(g * 100) / 100;
+    if (Math.abs(g - gRound) > 1e-9) continue;
+    if (Math.abs(gRound) > 50) continue;
+    const denom = a * b + d * e;
+    if (Math.abs(denom) < 1e-12) continue;
+    const num = gRound - a * c - d * f;
+    if (Math.abs(num / denom - x0) > 1e-9) continue;
+    const text = `${paren(a, b, c)} + ${paren(d, e, f)} = ${gRound}`;
+    return { text, answer: x0 };
+  }
+  return { text: '0.5(2x + 1) + 0.5(2x - 1) = 2', answer: 1 };
+}
+
+function genLevel6D() {
+  for (let tries = 0; tries < 500; tries++) {
+    const a = randInt(2, 5);
+    const b = randInt(-5, 5);
+    const c = randInt(2, 4);
+    const d = randInt(2, 5);
+    const e = randInt(-5, 5);
+    const f = randInt(2, 9);
+    const x0 = randInt(-5, 10);
+    const g = (a - c * d - f) * x0 + a * b + c * e;
+    if (g < -50 || g > 50) continue;
+    if (a - c * d - f === 0) continue;
+    const left = `${paren(a, 1, b)} - ${paren(c, d, e)}`;
+    const right = linear(f, g);
+    const text = `${left} = ${right}`;
+    return { text, answer: x0 };
+  }
+  return { text: '2(x + 1) - 1(2x + 1) = x', answer: 1 };
+}
+
+function genLevel6() {
+  const type = randInt(1, 4);
+  switch (type) {
+    case 1: return genLevel6A();
+    case 2: return genLevel6B();
+    case 3: return genLevel6C();
+    case 4: return genLevel6D();
+  }
+}
+
+/* ========== УРОВНИ ========== */
+const levels = [
+  {
+    id: 1, name: 'Первые шаги', desc: 'Одно действие: +, −, ×, ÷',
+    gen: genLevel1,
+    hints: [
+      'Вспомни: уравнение — это весы. Чтобы найти неизвестное, выполни обратное действие.',
+      'Если x + a = b, то x = b − a. Если a·x = b, то x = b / a.',
+      'Подставь найденное число в уравнение и проверь равенство.'
+    ]
+  },
+  {
+    id: 2, name: 'Два действия', desc: 'ax + b = c и другие',
+    gen: genLevel2,
+    hints: [
+      'Сначала перенеси число без x в правую часть с противоположным знаком.',
+      'Затем раздели обе части на коэффициент перед x.',
+      'Проверь: подставь x в исходное уравнение.'
+    ]
+  },
+  {
+    id: 3, name: 'Скобки', desc: 'Раскрываем скобки',
+    gen: genLevel3,
+    hints: [
+      'Раскрой скобки: умножь число перед скобкой на каждое слагаемое внутри.',
+      'Приведи подобные слагаемые слева и справа.',
+      'Перенеси все x в одну сторону, числа — в другую, затем раздели на коэффициент.'
+    ]
+  },
+  {
+    id: 4, name: 'Переменная с двух сторон', desc: 'ax + b = cx + d',
+    gen: genLevel4,
+    hints: [
+      'Собери все слагаемые с x в левой части, а числа — в правой. Не забудь менять знак при переносе.',
+      'Раскрой скобки и приведи подобные слагаемые.',
+      'Раздели обе части на коэффициент при x и проверь ответ.'
+    ]
+  },
+  {
+    id: 5, name: 'Дроби и десятичные', desc: 'x/2 + 3 = 7, 0.5x + 1.5 = 4.5',
+    gen: genLevel5,
+    hints: [
+      'Избавься от дробей: умножь обе части уравнения на общий знаменатель.',
+      'Если есть десятичные дроби, умножь на 10 или 100, чтобы получить целые числа.',
+      'Приведи подобные и найди x.'
+    ]
+  },
+  {
+    id: 6, name: 'Мастер уравнений', desc: 'Повышенная сложность',
+    gen: genLevel6,
+    hints: [
+      'Раскрой все скобки, внимательно следя за знаками перед скобками.',
+      'Приведи подобные слагаемые в каждой части уравнения.',
+      'Перенеси x в одну сторону, числа в другую, раздели на коэффициент и проверь.'
+    ]
+  }
+];
+
+/* ========== СОСТОЯНИЕ ========== */
+let progress = loadProgress();
+let currentLevelId = null;
+let equations = [];
+let currentIndex = 0;
+let currentEquation = null;
+let hintLevel = 0;
+let levelHintsUsed = 0;
+let attempts = 0;
+let soundEnabled = true;
+let hadTimeout = false;
+
+/* Таймер */
+let timerInterval = null;
+let timeLeft = 0;
+let timerDuration = 0;
+
+/* ========== DOM ========== */
+const screenStart = document.getElementById('screen-start');
+const screenMap = document.getElementById('screen-map');
+const screenGame = document.getElementById('screen-game');
+
+/* ========== ПРОГРЕСС ========== */
+function loadProgress() {
+  try {
+    const p = JSON.parse(localStorage.getItem('linearQuestProgress'));
+    if (p && typeof p === 'object') return p;
+  } catch (e) {}
+  return { unlocked: 1, stars: {}, completed: [] };
+}
+function saveProgress() {
+  localStorage.setItem('linearQuestProgress', JSON.stringify(progress));
+}
+
+/* ========== ТАЙМЕР ========== */
+function getLevelTime(levelId) {
+  const times = { 1: 60, 2: 90, 3: 120, 4: 150, 5: 180, 6: 240 };
+  return times[levelId] || 120;
+}
+
+function startTimer(seconds) {
+  stopTimer();
+  timerDuration = seconds;
+  timeLeft = seconds;
+  updateTimerDisplay();
+  timerInterval = setInterval(() => {
+    timeLeft--;
+    updateTimerDisplay();
+    if (timeLeft <= 0) {
+      stopTimer();
+      handleTimeout();
+    }
+  }, 1000);
+}
+
+function stopTimer() {
+  if (timerInterval) {
+    clearInterval(timerInterval);
+    timerInterval = null;
+  }
+}
+
+function updateTimerDisplay() {
+  const el = document.getElementById('timerDisplay');
+  if (!el) return;
+  const m = Math.floor(Math.max(0, timeLeft) / 60);
+  const s = Math.max(0, timeLeft) % 60;
+  el.textContent = `⏱ ${m}:${s.toString().padStart(2, '0')}`;
+  el.className = 'badge timer-badge' + (timeLeft <= 10 ? ' timer-low' : '');
+}
+
+function handleTimeout() {
+  if (!currentEquation) return;
+  const feedback = document.getElementById('feedback');
+  feedback.className = 'feedback error';
+  feedback.textContent = `⏰ Время вышло! Правильный ответ: x = ${currentEquation.answer}`;
+  feedback.classList.remove('hidden');
+  document.getElementById('answerInput').disabled = true;
+  document.getElementById('btnCheck').disabled = true;
+  document.getElementById('btnHint').disabled = true;
+  document.getElementById('nextRow').classList.remove('hidden');
+  hadTimeout = true;
+  playSound('wrong');
+}
+
+/* ========== КАРТА ========== */
+function renderMap() {
+  const grid = document.getElementById('levelGrid');
+  grid.innerHTML = '';
+  levels.forEach(level => {
+    const unlocked = level.id <= progress.unlocked;
+    const stars = progress.stars[level.id] || 0;
+    const card = document.createElement('div');
+    card.className = 'level-card' + (unlocked ? '' : ' locked');
+    card.innerHTML = `
+      <div class="level-num">Земля ${level.id}</div>
+      <div class="level-name">${level.name}</div>
+      <div class="level-desc">${level.desc}</div>
+      <div class="stars">${'⭐'.repeat(stars)}${'☆'.repeat(3 - stars)}</div>
+    `;
+    if (unlocked) card.addEventListener('click', () => startLevel(level.id));
+    grid.appendChild(card);
+  });
+}
+
+/* ========== ГЕНЕРАЦИЯ ========== */
+function generateEquations(levelId, count) {
+  const level = levels.find(l => l.id === levelId);
+  const seen = new Set();
+  const arr = [];
+  let tries = 0;
+  while (arr.length < count && tries < 800) {
+    const eq = level.gen();
+    if (!seen.has(eq.text)) {
+      seen.add(eq.text);
+      arr.push(eq);
+    }
+    tries++;
+  }
+  while (arr.length < count) arr.push(level.gen());
+  return arr;
+}
+
+/* ========== ИГРА ========== */
+function startLevel(levelId) {
+  stopTimer();
+  currentLevelId = levelId;
+  const level = levels.find(l => l.id === levelId);
+  equations = generateEquations(levelId, 6);
+  currentIndex = 0;
+  levelHintsUsed = 0;
+  hintLevel = 0;
+  attempts = 0;
+  hadTimeout = false;
+
+  screenStart.classList.add('hidden');
+  screenMap.classList.add('hidden');
+  screenGame.classList.remove('hidden');
+
+  document.getElementById('levelComplete').classList.add('hidden');
+  document.getElementById('nextRow').classList.add('hidden');
+  document.getElementById('feedback').classList.add('hidden');
+  document.getElementById('hintBox').classList.add('hidden');
+  document.getElementById('equationCard').classList.remove('hidden');
+  document.querySelector('.input-row').classList.remove('hidden');
+
+  document.getElementById('gameLevelTitle').textContent = `Земля ${level.id}. ${level.name}`;
+  document.getElementById('levelBadge').textContent = `Земля ${level.id}`;
+  renderEquation();
+}
+
+function renderEquation() {
+  if (currentIndex >= equations.length) {
+    completeLevel();
+    return;
+  }
+  currentEquation = equations[currentIndex];
+  hintLevel = 0;
+  attempts = 0;
+
+  const eqCard = document.getElementById('equationCard');
+  eqCard.textContent = currentEquation.text;
+  eqCard.classList.remove('pop');
+  void eqCard.offsetWidth;
+  eqCard.classList.add('pop');
+
+  document.getElementById('progressBadge').textContent = `${currentIndex + 1} / ${equations.length}`;
+  document.getElementById('gameProgressFill').style.width = `${(currentIndex / equations.length) * 100}%`;
+
+  const input = document.getElementById('answerInput');
+  input.value = '';
+  input.disabled = false;
+  input.focus();
+  document.getElementById('btnCheck').disabled = false;
+  document.getElementById('btnHint').disabled = false;
+  document.getElementById('btnHint').textContent = `Подсказка (0/3)`;
+
+  document.getElementById('feedback').classList.add('hidden');
+  document.getElementById('hintBox').classList.add('hidden');
+  document.getElementById('nextRow').classList.add('hidden');
+  document.getElementById('levelComplete').classList.add('hidden');
+  eqCard.classList.remove('hidden');
+  document.querySelector('.input-row').classList.remove('hidden');
+
+  startTimer(getLevelTime(currentLevelId));
+}
+
+function parseAnswer(str) {
+  str = str.trim().replace(/[−–—]/g, '-').replace(/\s+/g, '').replace(',', '.');
+  if (!str) return NaN;
+  if (str.includes('/')) {
+    const parts = str.split('/');
+    if (parts.length === 2) {
+      const num = Number(parts[0]);
+      const den = Number(parts[1]);
+      if (!isNaN(num) && !isNaN(den) && den !== 0) return num / den;
+    }
+  }
+  const num = Number(str);
+  return isNaN(num) ? NaN : num;
+}
+
+function isCorrect(user, correct) {
+  return Math.abs(user - correct) < 1e-6;
+}
+
+function checkAnswer() {
+  if (!currentEquation) return;
+  const input = document.getElementById('answerInput');
+  const val = parseAnswer(input.value);
+  const feedback = document.getElementById('feedback');
+
+  if (isNaN(val)) {
+    feedback.className = 'feedback error';
+    feedback.textContent = 'Введи число или дробь, например 3 или 3/4.';
+    feedback.classList.remove('hidden');
+    return;
+  }
+
+  if (isCorrect(val, currentEquation.answer)) {
+    stopTimer();
+    feedback.className = 'feedback success';
+    feedback.textContent = `✅ Верно! x = ${currentEquation.answer}. Отличная работа!`;
+    feedback.classList.remove('hidden');
+    input.disabled = true;
+    document.getElementById('btnCheck').disabled = true;
+    document.getElementById('btnHint').disabled = true;
+    document.getElementById('nextRow').classList.remove('hidden');
+    playSound('correct');
+  } else {
+    attempts++;
+    feedback.className = 'feedback error';
+    feedback.textContent = `❌ Пока не верно. Попробуй ещё раз или возьми подсказку. (Попытка ${attempts})`;
+    feedback.classList.remove('hidden');
+    playSound('wrong');
+
+    const eqCard = document.getElementById('equationCard');
+    eqCard.style.animation = 'none';
+    void eqCard.offsetWidth;
+    eqCard.style.animation = 'shake 0.3s';
+
+    if (attempts >= 3 && hintLevel < 3) showHint();
+  }
+}
+
+function showHint() {
+  if (hintLevel >= 3) return;
+  const level = levels.find(l => l.id === currentLevelId);
+  const hintText = level.hints[hintLevel];
+  hintLevel++;
+  levelHintsUsed++;
+
+  const hintBox = document.getElementById('hintBox');
+  hintBox.textContent = `💡 Подсказка ${hintLevel}: ${hintText}`;
+  hintBox.classList.remove('hidden');
+
+  const btn = document.getElementById('btnHint');
+  btn.textContent = `Подсказка (${hintLevel}/3)`;
+  if (hintLevel >= 3) btn.disabled = true;
+}
+
+function nextEquation() {
+  stopTimer();
+  currentIndex++;
+  renderEquation();
+}
+
+function completeLevel() {
+  stopTimer();
+  let stars = 3;
+  if (hadTimeout) stars = 2;
+  if (levelHintsUsed > 0) stars = Math.min(stars, 2);
+  if (levelHintsUsed > 3) stars = 1;
+
+  progress.stars[currentLevelId] = Math.max(progress.stars[currentLevelId] || 0, stars);
+  if (!progress.completed.includes(currentLevelId)) progress.completed.push(currentLevelId);
+  progress.unlocked = Math.max(progress.unlocked, currentLevelId + 1);
+  saveProgress();
+
+  document.getElementById('equationCard').classList.add('hidden');
+  document.querySelector('.input-row').classList.add('hidden');
+  document.getElementById('feedback').classList.add('hidden');
+  document.getElementById('hintBox').classList.add('hidden');
+  document.getElementById('nextRow').classList.add('hidden');
+
+  const completeDiv = document.getElementById('levelComplete');
+  completeDiv.classList.remove('hidden');
+  document.getElementById('completeStars').textContent = '⭐'.repeat(stars) + '☆'.repeat(3 - stars);
+  let msg;
+  if (stars === 3) msg = 'Идеально! Без подсказок и без таймаутов!';
+  else if (stars === 2) msg = 'Отлично! Ты использовал подсказки или таймер, но справился!';
+  else msg = 'Земля пройдена! В следующий раз попробуй без подсказок и уложись в таймер.';
+  document.getElementById('completeMessage').textContent = msg;
+  playSound('complete');
+}
+
+function backToMap() {
+  stopTimer();
+  screenGame.classList.add('hidden');
+  screenMap.classList.remove('hidden');
+  renderMap();
+}
+
+/* ========== ЗВУК ========== */
+let audioCtx = null;
+function playSound(type) {
+  if (!soundEnabled) return;
+  try {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    const now = audioCtx.currentTime;
+    if (type === 'correct') {
+      [660, 880].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, now + i * 0.1);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.1 + 0.15);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.1);
+        osc.stop(now + i * 0.1 + 0.15);
+      });
+    } else if (type === 'wrong') {
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.value = 180;
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start(now);
+      osc.stop(now + 0.2);
+    } else if (type === 'complete') {
+      [523, 659, 784, 1046].forEach((freq, i) => {
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.value = freq;
+        gain.gain.setValueAtTime(0.08, now + i * 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.12 + 0.2);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(now + i * 0.12);
+        osc.stop(now + i * 0.12 + 0.2);
+      });
+    }
+  } catch (e) {}
+}
+
+/* ========== ФОНОВЫЕ ФИГУРЫ ========== */
+const canvas = document.getElementById('bgCanvas');
+const ctx = canvas.getContext('2d');
+let W, H;
+let shapes = [];
+const COLORS = ['#a5b4fc', '#c4b5fd', '#fcd34d', '#fca5a5', '#86efac', '#93c5fd', '#f9a8d4'];
+
+function initCanvas() {
+  W = canvas.width = window.innerWidth;
+  H = canvas.height = window.innerHeight;
+  shapes = [];
+  const count = Math.min(60, Math.floor(W * H / 20000));
+  for (let i = 0; i < count; i++) shapes.push(createShape());
+}
+
+function createShape() {
+  const types = ['circle', 'square', 'triangle', 'star', 'diamond', 'plus'];
+  return {
+    x: Math.random() * W,
+    y: Math.random() * H,
+    size: 8 + Math.random() * 18,
+    speed: 0.3 + Math.random() * 0.8,
+    drift: (Math.random() - 0.5) * 0.3,
+    rot: Math.random() * Math.PI * 2,
+    rotSpeed: (Math.random() - 0.5) * 0.02,
+    color: COLORS[Math.floor(Math.random() * COLORS.length)],
+    opacity: 0.25 + Math.random() * 0.35,
+    type: types[Math.floor(Math.random() * types.length)]
+  };
+}
+
+function drawShape(s) {
+  ctx.save();
+  ctx.translate(s.x, s.y);
+  ctx.rotate(s.rot);
+  ctx.globalAlpha = s.opacity;
+  ctx.fillStyle = s.color;
+  ctx.strokeStyle = s.color;
+  ctx.lineWidth = 2;
+  const size = s.size;
+  switch (s.type) {
+    case 'circle':
+      ctx.beginPath(); ctx.arc(0, 0, size / 2, 0, Math.PI * 2); ctx.fill();
+      break;
+    case 'square':
+      ctx.fillRect(-size / 2, -size / 2, size, size);
+      break;
+    case 'triangle':
+      ctx.beginPath();
+      ctx.moveTo(0, -size / 2);
+      ctx.lineTo(size / 2, size / 2);
+      ctx.lineTo(-size / 2, size / 2);
+      ctx.closePath(); ctx.fill();
+      break;
+    case 'star': {
+      const spikes = 5, outer = size / 2, inner = outer * 0.45;
+      ctx.beginPath();
+      for (let i = 0; i < spikes * 2; i++) {
+        const r = i % 2 === 0 ? outer : inner;
+        const angle = (i * Math.PI) / spikes - Math.PI / 2;
+        const x = Math.cos(angle) * r, y = Math.sin(angle) * r;
+        if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+      }
+      ctx.closePath(); ctx.fill();
+      break;
+    }
+    case 'diamond':
+      ctx.beginPath();
+      ctx.moveTo(0, -size / 2); ctx.lineTo(size / 2, 0);
+      ctx.lineTo(0, size / 2); ctx.lineTo(-size / 2, 0);
+      ctx.closePath(); ctx.fill();
+      break;
+    case 'plus':
+      ctx.fillRect(-size / 2, -size / 6, size, size / 3);
+      ctx.fillRect(-size / 6, -size / 2, size / 3, size);
+      break;
+  }
+  ctx.restore();
+}
+
+function animate() {
+  ctx.clearRect(0, 0, W, H);
+  for (const s of shapes) {
+    s.y -= s.speed;
+    s.x += s.drift;
+    s.rot += s.rotSpeed;
+    if (s.y < -s.size * 2) { s.y = H + s.size * 2; s.x = Math.random() * W; }
+    if (s.x < -s.size * 2) s.x = W + s.size * 2;
+    if (s.x > W + s.size * 2) s.x = -s.size * 2;
+    drawShape(s);
+  }
+  requestAnimationFrame(animate);
+}
+
+window.addEventListener('resize', initCanvas);
+initCanvas();
+animate();
+
+/* ========== ВОДЯНОЙ ЗНАК ========== */
+const wm = document.getElementById('watermark');
+const line = 'МЯГКАЯ МАТЕМАТИКА • ОГЭ/ЕГЭ • УМНЫМ БЫТЬ КРУТО! ';
+wm.innerHTML = Array(22).fill(line).join('<br>');
+
+/* ========== РЕКЛАМА ========== */
+const promoPanel = document.getElementById('promoPanel');
+const promoToggle = document.getElementById('promoToggle');
+promoToggle.addEventListener('click', (e) => {
+  e.stopPropagation();
+  promoPanel.classList.toggle('collapsed');
+  promoToggle.textContent = promoPanel.classList.contains('collapsed') ? '▲' : '×';
+});
+promoPanel.addEventListener('click', () => {
+  if (promoPanel.classList.contains('collapsed')) {
+    promoPanel.classList.remove('collapsed');
+    promoToggle.textContent = '×';
+  }
+});
+if (window.innerWidth < 700) {
+  promoPanel.classList.add('collapsed');
+  promoToggle.textContent = '▲';
+}
+
+/* ========== СОБЫТИЯ ========== */
+document.getElementById('btnStart').addEventListener('click', () => {
+  screenStart.classList.add('hidden');
+  screenMap.classList.remove('hidden');
+  renderMap();
+});
+
+document.getElementById('btnBackToMap').addEventListener('click', backToMap);
+document.getElementById('btnCompleteToMap').addEventListener('click', backToMap);
+document.getElementById('btnCheck').addEventListener('click', checkAnswer);
+document.getElementById('btnHint').addEventListener('click', showHint);
+document.getElementById('btnNext').addEventListener('click', nextEquation);
+
+document.getElementById('answerInput').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    if (document.getElementById('btnCheck').disabled) {
+      if (!document.getElementById('nextRow').classList.contains('hidden')) nextEquation();
+    } else {
+      checkAnswer();
+    }
+  }
+});
+
+document.getElementById('btnReset').addEventListener('click', () => {
+  if (confirm('Сбросить весь прогресс?')) {
+    progress = { unlocked: 1, stars: {}, completed: [] };
+    saveProgress();
+    renderMap();
+  }
+});
+
+const btnSound = document.getElementById('btnSound');
+btnSound.addEventListener('click', () => {
+  soundEnabled = !soundEnabled;
+  btnSound.textContent = soundEnabled ? '🔊' : '🔇';
+});
+</script>
+</body>
+</html>
